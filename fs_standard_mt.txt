@@ -1,0 +1,70 @@
+#version 330 core
+
+/* I declare all the codes marked as NEW are my own work*/
+/* Author <Yupeng MAO> <ymao24@sheffield.ac.uk> */
+
+in vec3 aPos;
+in vec3 aNormal;
+in vec2 aTexCoord;
+
+out vec4 fragColor;
+
+uniform vec3 viewPos;
+uniform sampler2D first_texture;
+uniform sampler2D moving_texture;
+
+uniform vec3 movingTexCoord; //NEW
+
+struct Light {
+  vec3 position;
+  vec3 ambient;
+  vec3 diffuse;
+  vec3 specular;
+};
+
+#define MAX_POINT_LIGHTS 10
+uniform Light lights[MAX_POINT_LIGHTS];
+uniform int numLights;  
+
+struct Material {
+  vec3 ambient;
+  vec3 diffuse;
+  vec3 specular;
+  float shininess;
+}; 
+
+uniform Material material;
+
+//NEW
+vec3 CalcPointLight(Light light, vec3 norm, vec3 aPos, vec3 viewDir){
+  vec4 movingTextureColor = texture(moving_texture,vec2(aTexCoord.x,mod(movingTexCoord.y+aTexCoord.y,1.0)));
+  vec4 firstTextureColor = texture(first_texture, aTexCoord);
+  vec3 mixedColor = (mix(movingTextureColor,firstTextureColor,1-movingTextureColor.a)).rgb;
+  // ambient
+  vec3 ambient = light.ambient * mixedColor;
+
+  // diffuse
+  vec3 lightDir = normalize(light.position - aPos);  
+  float diff = max(dot(norm, lightDir), 0.0);
+  vec3 diffuse = light.diffuse * diff * mixedColor; 
+  
+  // specular 
+  vec3 reflectDir = reflect(-lightDir, norm);  
+  float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess);
+  vec3 specular = light.specular * spec * material.specular;
+
+  vec3 result = ambient + diffuse + specular;
+  return result;
+}
+
+void main() {
+  vec3 norm = normalize(aNormal);
+  vec3 viewDir = normalize(viewPos - aPos);
+
+  vec3 result = vec3(0.0);
+  for(int i = 0; i < numLights; i++)
+    result += CalcPointLight(lights[i], norm, aPos, viewDir);
+
+  result = result/float(numLights);
+  fragColor = vec4(result, 1.0);
+}
